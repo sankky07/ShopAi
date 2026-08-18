@@ -3,9 +3,9 @@
 import { useState } from "react";
 
 const suggestions = [
-  "Running shoes under ₹5,000",
+  "Find earbuds",
   "Best headphones for travel",
-  "Laptop backpack for college",
+  "Find a power bank under ₹2500",
 ];
 
 type Product = {
@@ -29,13 +29,53 @@ export default function ShopAIClient({
   products: Product[];
 }) {
   const [message, setMessage] = useState("");
+  const [response, setResponse] = useState("");
+const [searchResults, setSearchResults] = useState<Product[]>(products);
+  const [loading, setLoading] = useState(false);
 
   const handleSuggestion = (suggestion: string) => {
     setMessage(suggestion);
   };
 
+  const handleSearch = async () => {
+    if (!message.trim() || loading) {
+      return;
+    }
+
+    setLoading(true);
+    setResponse("");
+    setSearchResults([]);
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Something went wrong");
+      }
+
+      setResponse(data.message);
+      setSearchResults(data.products || []);
+    } catch (error) {
+      console.error("Search error:", error);
+      setResponse("Sorry, something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-white text-gray-900">
+      {/* Header */}
       <header className="border-b border-gray-200">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
           <div className="text-xl font-bold tracking-tight">SHOPAI</div>
@@ -46,7 +86,8 @@ export default function ShopAIClient({
         </div>
       </header>
 
-      <section className="mx-auto flex min-h-[calc(100vh-64px)] max-w-4xl flex-col items-center justify-center px-6 text-center">
+      {/* Hero */}
+      <section className="mx-auto flex max-w-5xl flex-col items-center px-6 py-20 text-center">
         <div className="mb-4 rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-600">
           AI-Powered Shopping Assistant
         </div>
@@ -63,6 +104,7 @@ export default function ShopAIClient({
           products, and help you choose the right one.
         </p>
 
+        {/* Search */}
         <div className="mt-10 w-full max-w-2xl">
           <div className="flex items-center rounded-2xl border border-gray-300 bg-white p-2 shadow-sm transition focus-within:border-gray-500 focus-within:shadow-md">
             <input
@@ -70,8 +112,8 @@ export default function ShopAIClient({
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && message.trim()) {
-                  console.log("User message:", message);
+                if (e.key === "Enter") {
+                  handleSearch();
                 }
               }}
               placeholder="What are you looking for?"
@@ -79,17 +121,15 @@ export default function ShopAIClient({
             />
 
             <button
-              onClick={() => {
-                if (message.trim()) {
-                  console.log("User message:", message);
-                }
-              }}
-              className="rounded-xl bg-black px-5 py-3 text-sm font-medium text-white transition hover:bg-gray-800"
+              onClick={handleSearch}
+              disabled={loading}
+              className="rounded-xl bg-black px-5 py-3 text-sm font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Ask
+              {loading ? "Searching..." : "Ask"}
             </button>
           </div>
 
+          {/* Suggestions */}
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {suggestions.map((suggestion) => (
               <button
@@ -103,72 +143,101 @@ export default function ShopAIClient({
           </div>
         </div>
 
-        <div className="mt-12">
+        {/* Shopify Connection */}
+        <div className="mt-8">
           <p className="text-sm text-gray-400">
             Connected to Shopify · {products.length} products available
           </p>
         </div>
-            {/* Shopify Products */}
-<section className="mt-12 w-full max-w-5xl text-left">
-  <div className="mb-6 flex items-end justify-between">
-    <div>
-      <p className="text-sm font-medium text-gray-400">
-        SHOPIFY CATALOG
-      </p>
 
-      <h2 className="mt-1 text-2xl font-semibold">
-        Products
-      </h2>
-    </div>
+        {/* AI Response */}
+        {response && (
+          <div className="mt-8 w-full max-w-2xl rounded-2xl border border-gray-200 bg-gray-50 p-6 text-left">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+              ShopAI
+            </div>
 
-    <p className="text-sm text-gray-400">
-      {products.length} products
-    </p>
-  </div>
-
-  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-    {products.map((product) => (
-      <div
-        key={product.id}
-        className="rounded-2xl border border-gray-200 bg-white p-5 transition hover:-translate-y-1 hover:shadow-md"
-      >
-        <div className="flex h-40 items-center justify-center rounded-xl bg-gray-100">
-          <span className="text-4xl">🎧</span>
-        </div>
-
-        <div className="mt-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-            {product.vendor}
-          </p>
-
-          <h3 className="mt-1 font-semibold text-gray-900">
-            {product.title}
-          </h3>
-
-          <p className="mt-2 line-clamp-2 text-sm text-gray-500">
-            {product.description}
-          </p>
-
-          <div className="mt-4 flex items-center justify-between">
-            <span className="font-semibold">
-              {product.priceRange.minVariantPrice.currencyCode === "INR"
-                ? "₹"
-                : product.priceRange.minVariantPrice.currencyCode}{" "}
-              {Number(
-                product.priceRange.minVariantPrice.amount
-              ).toLocaleString("en-IN")}
-            </span>
-
-            <button className="rounded-lg bg-black px-3 py-2 text-xs font-medium text-white transition hover:bg-gray-800">
-              View
-            </button>
+            <p className="whitespace-pre-line text-sm leading-7 text-gray-700">
+              {response}
+            </p>
           </div>
-        </div>
-      </div>
-    ))}
-  </div>
-</section>
-        <div className="mt-8 grid w-full max-w-2xl grid-cols-1 gap-4 sm:grid-cols-3">
+        )}
+
+        {/* Search Results */}
+        {searchResults.length > 0 && (
+          <section className="mt-10 w-full text-left">
+            <div className="mb-5 flex items-end justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Shopify Catalog
+                </p>
+
+                <h2 className="mt-1 text-2xl font-semibold">
+                  Recommended Products
+                </h2>
+              </div>
+
+              <p className="text-sm text-gray-400">
+                {searchResults.length} results
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {searchResults.map((product) => (
+                <div
+                  key={product.id}
+                  className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                >
+                  <div className="flex h-48 items-center justify-center overflow-hidden rounded-xl bg-gray-100">
+  {product.featuredImage ? (
+    <img
+      src={product.featuredImage.url}
+      alt={product.featuredImage.altText || product.title}
+      className="h-full w-full object-contain"
+    />
+  ) : (
+    <span className="text-4xl">🎧</span>
+  )}
+</div>
+
+                  <div className="mt-4">
+                    <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
+                      {product.vendor}
+                    </p>
+
+                    <h3 className="mt-1 text-lg font-semibold">
+                      {product.title}
+                    </h3>
+
+                    <p className="mt-2 line-clamp-3 text-sm leading-6 text-gray-500">
+                      {product.description}
+                    </p>
+
+                    <div className="mt-4 flex items-center justify-between">
+                      <span className="font-semibold">
+  {product.priceRangeV2.minVariantPrice.currencyCode === "INR"
+    ? "₹"
+    : product.priceRangeV2.minVariantPrice.currencyCode}{" "}
+  {Number(
+    product.priceRangeV2.minVariantPrice.amount
+  ).toLocaleString("en-IN", {
+    maximumFractionDigits: 0,
+  })}
+</span>
+
+                      <button className="rounded-lg bg-black px-3 py-2 text-xs font-medium text-white transition hover:bg-gray-800">
+                        View
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Features */}
+        <div className="mt-16 grid w-full max-w-2xl grid-cols-1 gap-4 sm:grid-cols-3">
           <Feature
             title="Discover"
             description="Find products using natural language."
